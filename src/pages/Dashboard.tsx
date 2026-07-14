@@ -1,17 +1,35 @@
-import { FiBriefcase, FiUsers, FiAward, FiXCircle, FiHeart, FiCalendar, FiPlus, FiTrendingUp, FiClock } from 'react-icons/fi';
-import { useMemo } from 'react';
+import { FiBriefcase, FiUsers, FiAward, FiXCircle, FiHeart, FiCalendar, FiPlus, FiTrendingUp, FiClock, FiTarget } from 'react-icons/fi';
+import { useMemo, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import StatCard from '../components/StatCard';
 import Card from '../components/Card';
 import StatusBadge from '../components/StatusBadge';
+import ResumeMatchScore from '../components/ResumeMatchScore';
 import { PieChart, Pie, Cell, ResponsiveContainer, Legend, Tooltip, BarChart, Bar, XAxis, YAxis, CartesianGrid } from 'recharts';
 import { useApplications } from '../hooks/useApplications';
-import { format, isAfter, isBefore, addDays } from 'date-fns';
+import { useGoals } from '../hooks/useGoals';
+import { format, isAfter, isBefore, addDays, differenceInDays } from 'date-fns';
 
 const Dashboard = () => {
   const navigate = useNavigate();
   const { applications } = useApplications();
+  const { getCurrentWeekGoal, updateWeeklyProgress } = useGoals();
+
+  // Update weekly goal progress when applications change
+  useEffect(() => {
+    const now = new Date();
+    const startOfWeek = new Date(now);
+    startOfWeek.setDate(now.getDate() - now.getDay());
+    startOfWeek.setHours(0, 0, 0, 0);
+
+    const weeklyCount = applications.filter(app => {
+      const appDate = new Date(app.dateApplied);
+      return appDate >= startOfWeek && !app.isArchived;
+    }).length;
+
+    updateWeeklyProgress(weeklyCount);
+  }, [applications, updateWeeklyProgress]);
 
   const stats = useMemo(() => ({
     total: applications.length,
@@ -62,15 +80,19 @@ const Dashboard = () => {
   const upcomingInterviews = useMemo(() => {
     const now = new Date();
     const twoWeeksFromNow = addDays(now, 14);
-    
+
     return applications
-      .filter(app => 
-        app.interviewDate && 
+      .filter(app =>
+        app.interviewDate &&
         !app.isArchived &&
         isAfter(new Date(app.interviewDate), now) &&
         isBefore(new Date(app.interviewDate), twoWeeksFromNow)
       )
-      .sort((a, b) => new Date(a.interviewDate!).getTime() - new Date(b.interviewDate!).getTime())
+      .map(app => ({
+        ...app,
+        daysUntil: differenceInDays(new Date(app.interviewDate!), now),
+      }))
+      .sort((a, b) => a.daysUntil - b.daysUntil)
       .slice(0, 5);
   }, [applications]);
 
@@ -93,6 +115,18 @@ const Dashboard = () => {
     return applications
       .filter(app => app.isWishlist && !app.isArchived)
       .slice(0, 5);
+  }, [applications]);
+
+  const weeklyApplications = useMemo(() => {
+    const now = new Date();
+    const startOfWeek = new Date(now);
+    startOfWeek.setDate(now.getDate() - now.getDay());
+    startOfWeek.setHours(0, 0, 0, 0);
+
+    return applications.filter(app => {
+      const appDate = new Date(app.dateApplied);
+      return appDate >= startOfWeek && !app.isArchived;
+    });
   }, [applications]);
 
   const quickActions = [
@@ -258,18 +292,24 @@ const Dashboard = () => {
                   key={app.id}
                   initial={{ opacity: 0, x: -20 }}
                   animate={{ opacity: 1, x: 0 }}
-                  className="flex items-center gap-3 p-3 rounded-lg bg-gray-50 dark:bg-gray-700/50 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                  className={`flex items-center gap-3 p-3 rounded-lg transition-colors ${
+                    app.daysUntil <= 2
+                      ? 'bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800'
+                      : 'bg-gray-50 dark:bg-gray-700/50 hover:bg-gray-100 dark:hover:bg-gray-700'
+                  }`}
                 >
                   <div className="flex-1">
                     <p className="font-medium text-gray-900 dark:text-white">{app.company}</p>
                     <p className="text-sm text-gray-600 dark:text-gray-400">{app.role}</p>
                   </div>
                   <div className="text-right">
-                    <p className="text-sm font-medium text-primary-600">
-                      {format(new Date(app.interviewDate!), 'MMM d, yyyy')}
+                    <p className={`text-sm font-medium ${
+                      app.daysUntil <= 2 ? 'text-red-600 dark:text-red-400' : 'text-primary-600'
+                    }`}>
+                      {app.daysUntil === 0 ? 'Today' : app.daysUntil === 1 ? 'Tomorrow' : `In ${app.daysUntil} days`}
                     </p>
                     <p className="text-xs text-gray-500">
-                      {format(new Date(app.interviewDate!), 'h:mm a')}
+                      {format(new Date(app.interviewDate!), 'MMM d, yyyy')}
                     </p>
                   </div>
                 </motion.div>
@@ -368,6 +408,51 @@ const Dashboard = () => {
         </Card>
       )}
 
+      {/* Weekly Application Tracker */}
+      <Card>
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
+            Weekly Goal Progress
+          </h3>
+          <FiTarget className="h-5 w-5 text-primary-600" />
+        </div>
+        {(() => {
+          const currentGoal = getCurrentWeekGoal();
+          const target = currentGoal?.target || 10;
+          const current = currentGoal?.current || weeklyApplications.length;
+          const progress = Math.min((current / target) * 100, 100);
+          const isGoalMet = current >= target;
+
+          return (
+            <div className="flex items-center gap-6">
+              <div>
+                <p className="text-4xl font-bold text-gray-900 dark:text-white">
+                  {current}
+                </p>
+                <p className="text-sm text-gray-600 dark:text-gray-400">
+                  of {target} applications
+                </p>
+              </div>
+              <div className="flex-1">
+                <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
+                  <div
+                    className={`h-full transition-all duration-500 ${
+                      isGoalMet
+                        ? 'bg-gradient-to-r from-green-500 to-emerald-500'
+                        : 'bg-gradient-to-r from-primary-500 to-purple-500'
+                    }`}
+                    style={{ width: `${progress}%` }}
+                  />
+                </div>
+                <p className={`text-xs mt-1 ${isGoalMet ? 'text-green-600 dark:text-green-400' : 'text-gray-500 dark:text-gray-400'}`}>
+                  {isGoalMet ? '🎉 Goal achieved!' : `${Math.round(progress)}% complete`}
+                </p>
+              </div>
+            </div>
+          );
+        })()}
+      </Card>
+
       {/* Recent Applications */}
       <Card>
         <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
@@ -423,6 +508,9 @@ const Dashboard = () => {
           </table>
         </div>
       </Card>
+
+      {/* AI Resume Match Score */}
+      <ResumeMatchScore />
     </motion.div>
   );
 };

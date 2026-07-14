@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { FiDownload, FiUpload, FiTrash2, FiUser, FiMail, FiShield, FiMoon, FiSun } from 'react-icons/fi';
+import { FiDownload, FiUpload, FiTrash2, FiUser, FiMail, FiShield, FiMoon, FiSun, FiFileText } from 'react-icons/fi';
 import { useTheme } from '../contexts/ThemeContext';
 import { useToast } from '../contexts/ToastContext';
 import { useApplications } from '../hooks/useApplications';
+import { useResumes } from '../hooks/useResumes';
 import Card from '../components/Card';
 import Button from '../components/Button';
 import Input from '../components/Input';
@@ -13,8 +14,11 @@ const Settings = () => {
   const { theme, toggleTheme } = useTheme();
   const { addToast } = useToast();
   const { applications } = useApplications();
+  const { resumes, addResume, deleteResume } = useResumes();
 
   const [isResetDialogOpen, setIsResetDialogOpen] = useState(false);
+  const [newResumeName, setNewResumeName] = useState('');
+  const [newResumeContent, setNewResumeContent] = useState('');
   const [profileData, setProfileData] = useState({
     name: 'John Doe',
     email: 'john.doe@example.com',
@@ -82,6 +86,23 @@ const Settings = () => {
     e.preventDefault();
     localStorage.setItem('userProfile', JSON.stringify(profileData));
     addToast({ type: 'success', message: 'Profile updated successfully' });
+  };
+
+  const handleAddResume = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newResumeName.trim() || !newResumeContent.trim()) {
+      addToast({ type: 'error', message: 'Resume name and content are required' });
+      return;
+    }
+    addResume(newResumeName, newResumeContent);
+    setNewResumeName('');
+    setNewResumeContent('');
+    addToast({ type: 'success', message: 'Resume added successfully' });
+  };
+
+  const handleDeleteResume = (id: string) => {
+    deleteResume(id);
+    addToast({ type: 'success', message: 'Resume deleted successfully' });
   };
 
   return (
@@ -279,6 +300,72 @@ const Settings = () => {
               Reset
             </Button>
           </div>
+        </div>
+      </Card>
+
+      {/* Resume Management */}
+      <Card>
+        <div className="flex items-center gap-3 mb-6">
+          <div className="p-3 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
+            <FiFileText className="h-6 w-6 text-blue-600 dark:text-blue-400" />
+          </div>
+          <h2 className="text-xl font-semibold text-gray-900 dark:text-white">
+            Resume Management
+          </h2>
+        </div>
+
+        <form onSubmit={handleAddResume} className="space-y-4 mb-6">
+          <div>
+            <Input
+              label="Resume Name"
+              value={newResumeName}
+              onChange={setNewResumeName}
+              placeholder="e.g., Software Engineer Resume"
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              Resume Content
+            </label>
+            <textarea
+              value={newResumeContent}
+              onChange={(e) => setNewResumeContent(e.target.value)}
+              rows={6}
+              className="w-full px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+              placeholder="Paste your resume content here..."
+            />
+          </div>
+          <Button type="submit">
+            Add Resume
+          </Button>
+        </form>
+
+        <div className="space-y-3">
+          {resumes.length === 0 ? (
+            <p className="text-gray-500 dark:text-gray-400 text-center py-4">
+              No resumes added yet
+            </p>
+          ) : (
+            resumes.map(resume => (
+              <div
+                key={resume.id}
+                className="flex items-center justify-between p-4 bg-gray-50 dark:bg-gray-700/50 rounded-lg"
+              >
+                <div>
+                  <p className="font-medium text-gray-900 dark:text-white">{resume.name}</p>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                    Added: {new Date(resume.uploadedAt).toLocaleDateString()}
+                  </p>
+                </div>
+                <button
+                  onClick={() => handleDeleteResume(resume.id)}
+                  className="p-2 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg text-gray-500 dark:text-gray-400 hover:text-red-600 dark:hover:text-red-400"
+                >
+                  <FiTrash2 className="h-4 w-4" />
+                </button>
+              </div>
+            ))
+          )}
         </div>
       </Card>
 

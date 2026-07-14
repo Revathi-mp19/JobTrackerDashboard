@@ -1,10 +1,12 @@
 export type JobStatus = 
   | 'Applied'
+  | 'Shortlisted'
   | 'Assessment'
   | 'Interview'
   | 'Technical Round'
   | 'HR Round'
   | 'Offer'
+  | 'Joined'
   | 'Rejected'
   | 'Accepted'
   | 'Withdrawn';
@@ -43,6 +45,16 @@ export interface JobApplication {
   isWishlist: boolean;
   createdAt: string;
   updatedAt: string;
+  // New fields for enhanced features
+  whatILearned?: string;
+  questionsAsked?: string;
+  resumeMatchScore?: number;
+  missingKeywords?: string[];
+  resumeId?: string;
+  companyInfo?: {
+    website?: string;
+    notes?: string;
+  };
 }
 
 export interface JobStats {
@@ -90,4 +102,20 @@ export interface UserProfile {
   email: string;
   avatar?: string;
   bio?: string;
+}
+
+export interface Resume {
+  id: string;
+  name: string;
+  content: string;
+  uploadedAt: string;
+}
+
+export interface Goal {
+  id: string;
+  type: 'weekly_applications' | 'weekly_interviews' | 'monthly_applications';
+  target: number;
+  current: number;
+  period: string; // ISO week or month string
+  createdAt: string;
 }

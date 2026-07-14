@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react';
 import { FiPlus, FiSearch, FiEdit2, FiTrash2, FiArrowUp, FiArrowDown, FiCopy, FiArchive, FiHeart, FiExternalLink } from 'react-icons/fi';
 import { useApplications } from '../hooks/useApplications';
+import { useResumes } from '../hooks/useResumes';
 import { useToast } from '../contexts/ToastContext';
 import { JobApplication, JobStatus, JobType, Priority } from '../types';
 import Card from '../components/Card';
@@ -16,16 +17,17 @@ type SortField = 'company' | 'role' | 'dateApplied' | 'salary' | 'priority';
 type SortOrder = 'asc' | 'desc';
 
 const JobApplications = () => {
-  const { 
-    applications, 
-    addApplication, 
-    updateApplication, 
-    deleteApplication, 
-    duplicateApplication, 
-    archiveApplication, 
+  const {
+    applications,
+    addApplication,
+    updateApplication,
+    deleteApplication,
+    duplicateApplication,
+    archiveApplication,
     unarchiveApplication,
-    toggleWishlist 
+    toggleWishlist
   } = useApplications();
+  const { resumes } = useResumes();
   const { addToast } = useToast();
   
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -58,6 +60,11 @@ const JobApplications = () => {
     recruiterEmail: '',
     isArchived: false,
     isWishlist: false,
+    whatILearned: '',
+    questionsAsked: '',
+    companyWebsite: '',
+    companyNotes: '',
+    resumeId: '',
   });
 
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -65,11 +72,13 @@ const JobApplications = () => {
   const statusOptions = [
     { value: 'all', label: 'All Statuses' },
     { value: 'Applied', label: 'Applied' },
+    { value: 'Shortlisted', label: 'Shortlisted' },
     { value: 'Assessment', label: 'Assessment' },
     { value: 'Interview', label: 'Interview' },
     { value: 'Technical Round', label: 'Technical Round' },
     { value: 'HR Round', label: 'HR Round' },
     { value: 'Offer', label: 'Offer' },
+    { value: 'Joined', label: 'Joined' },
     { value: 'Accepted', label: 'Accepted' },
     { value: 'Rejected', label: 'Rejected' },
     { value: 'Withdrawn', label: 'Withdrawn' },
@@ -195,6 +204,11 @@ const JobApplications = () => {
         recruiterEmail: application.recruiterEmail || '',
         isArchived: application.isArchived,
         isWishlist: application.isWishlist,
+        whatILearned: application.whatILearned || '',
+        questionsAsked: application.questionsAsked || '',
+        companyWebsite: application.companyInfo?.website || '',
+        companyNotes: application.companyInfo?.notes || '',
+        resumeId: application.resumeId || '',
       });
     } else {
       setEditingApplication(null);
@@ -216,6 +230,11 @@ const JobApplications = () => {
         recruiterEmail: '',
         isArchived: false,
         isWishlist: false,
+        whatILearned: '',
+        questionsAsked: '',
+        companyWebsite: '',
+        companyNotes: '',
+        resumeId: '',
       });
     }
     setErrors({});
@@ -243,6 +262,11 @@ const JobApplications = () => {
       recruiterEmail: '',
       isArchived: false,
       isWishlist: false,
+      whatILearned: '',
+      questionsAsked: '',
+      companyWebsite: '',
+      companyNotes: '',
+      resumeId: '',
     });
     setErrors({});
   };
@@ -269,6 +293,13 @@ const JobApplications = () => {
       recruiterEmail: formData.recruiterEmail || undefined,
       isArchived: formData.isArchived,
       isWishlist: formData.isWishlist,
+      whatILearned: formData.whatILearned || undefined,
+      questionsAsked: formData.questionsAsked || undefined,
+      companyInfo: {
+        website: formData.companyWebsite || undefined,
+        notes: formData.companyNotes || undefined,
+      },
+      resumeId: formData.resumeId || undefined,
     };
 
     if (editingApplication) {
@@ -661,6 +692,80 @@ const JobApplications = () => {
               placeholder="Interview notes, follow-up tasks, etc..."
             />
           </div>
+
+          {/* Resume Selection */}
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              Linked Resume
+            </label>
+            <select
+              value={formData.resumeId}
+              onChange={(e) => setFormData({ ...formData, resumeId: e.target.value })}
+              className="w-full px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+            >
+              <option value="">No resume selected</option>
+              {resumes.map(resume => (
+                <option key={resume.id} value={resume.id}>
+                  {resume.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Learning Tracker Section */}
+          <div className="border-t border-gray-200 dark:border-gray-700 pt-4">
+            <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-3">Learning Tracker</h3>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                What I Learned
+              </label>
+              <textarea
+                value={formData.whatILearned}
+                onChange={(e) => setFormData({ ...formData, whatILearned: e.target.value })}
+                rows={2}
+                className="w-full px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                placeholder="Key takeaways from this application..."
+              />
+            </div>
+            <div className="mt-3">
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                Questions Asked
+              </label>
+              <textarea
+                value={formData.questionsAsked}
+                onChange={(e) => setFormData({ ...formData, questionsAsked: e.target.value })}
+                rows={2}
+                className="w-full px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                placeholder="Questions asked during interviews..."
+              />
+            </div>
+          </div>
+
+          {/* Company Research Section */}
+          <div className="border-t border-gray-200 dark:border-gray-700 pt-4">
+            <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-3">Company Research</h3>
+            <div>
+              <Input
+                label="Company Website"
+                value={formData.companyWebsite}
+                onChange={(value) => setFormData({ ...formData, companyWebsite: value })}
+                placeholder="https://company.com"
+              />
+            </div>
+            <div className="mt-3">
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                Company Notes
+              </label>
+              <textarea
+                value={formData.companyNotes}
+                onChange={(e) => setFormData({ ...formData, companyNotes: e.target.value })}
+                rows={2}
+                className="w-full px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                placeholder="Company culture, values, research notes..."
+              />
+            </div>
+          </div>
+
           <div className="flex items-center gap-4">
             <label className="flex items-center gap-2 cursor-pointer">
               <input
